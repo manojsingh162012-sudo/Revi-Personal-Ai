@@ -1,0 +1,256 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAllowedVoice(v) {
+      return v is string && v.size() <= 32 && v in ['Zephyr', 'Kore', 'Puck', 'Charon', 'Fenrir'];
+    }
+
+    function isAllowedLanguage(l) {
+      return l is string && l.size() <= 16 && l in ['auto', 'en', 'hi'];
+    }
+
+    function isAllowedEnglishLevel(lvl) {
+      return lvl is string && lvl.size() <= 24 && lvl in ['beginner', 'intermediate', 'advanced'];
+    }
+
+    function isAllowedConversationCategory(c) {
+      return c is string && c.size() <= 24 && c in ['voice', 'camera', 'english_practice'];
+    }
+
+    function isAllowedMemoryCategory(c) {
+      return c is string && c.size() <= 24 && c in ['preference', 'goal', 'context', 'learning'];
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 254
+        && data.photoURL is string && data.photoURL.size() <= 1024
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPreferences(data) {
+      return data.keys().hasAll([
+        'userId',
+        'voice',
+        'language',
+        'memoryEnabled',
+        'saveHistoryEnabled',
+        'englishLevel',
+        'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'userId',
+          'voice',
+          'language',
+          'memoryEnabled',
+          'saveHistoryEnabled',
+          'englishLevel',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isAllowedVoice(data.voice)
+        && isAllowedLanguage(data.language)
+        && data.memoryEnabled is bool
+        && data.saveHistoryEnabled is bool
+        && isAllowedEnglishLevel(data.englishLevel)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversationThread(data) {
+      return data.keys().hasAll([
+        'userId',
+        'title',
+        'category',
+        'language',
+        'summary',
+        'turns',
+        'createdAt',
+        'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'userId',
+          'title',
+          'category',
+          'language',
+          'summary',
+          'turns',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isAllowedConversationCategory(data.category)
+        && isAllowedLanguage(data.language)
+        && data.summary is string && data.summary.size() <= 400
+        && data.turns is list && data.turns.size() <= 40
+        && (data.turns.size() == 0 || data.turns[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemoryItem(data) {
+      return data.keys().hasAll([
+        'userId',
+        'key',
+        'value',
+        'category',
+        'approved',
+        'createdAt',
+        'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'userId',
+          'key',
+          'value',
+          'category',
+          'approved',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.key is string && data.key.size() >= 1 && data.key.size() <= 64
+        && data.value is string && data.value.size() >= 1 && data.value.size() <= 320
+        && isAllowedMemoryCategory(data.category)
+        && data.approved is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. User Profiles
+    match /users/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidUserProfile(incoming())
+        && isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(uid) && request.auth.uid == uid;
+    }
+
+    // 2. User Preferences
+    match /user_preferences/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserPreferences(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidUserPreferences(incoming())
+        && isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'voice',
+          'language',
+          'memoryEnabled',
+          'saveHistoryEnabled',
+          'englishLevel',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(uid) && request.auth.uid == uid;
+    }
+
+    // 3. Revi.ai Conversation Threads (Voice, Camera, English Practice)
+    match /revi_conversations/{conversationId} {
+      allow get: if isVerifiedUser() && isValidId(conversationId) && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(conversationId)
+        && isValidConversationThread(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidConversationThread(incoming())
+        && isVerifiedUser()
+        && isValidId(conversationId)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'summary',
+          'turns',
+          'language',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(conversationId) && existing().userId == request.auth.uid;
+    }
+
+    // 4. Revi.ai Approved Personal Memory Items
+    match /revi_memories/{memoryId} {
+      allow get: if isVerifiedUser() && isValidId(memoryId) && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(memoryId)
+        && isValidMemoryItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidMemoryItem(incoming())
+        && isVerifiedUser()
+        && isValidId(memoryId)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'key',
+          'value',
+          'category',
+          'approved',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(memoryId) && existing().userId == request.auth.uid;
+    }
+  }
+}

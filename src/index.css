@@ -1,0 +1,196 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --revi-navy-deep: #030716;
+    --revi-navy-mid: #07122D;
+    --revi-electric-blue: #168BFF;
+    --revi-cyan-glow: #38BDF8;
+    --revi-purple-neon: #8B5CF6;
+    --revi-surface: rgba(10, 22, 52, 0.72);
+    --revi-text-primary: #F8FAFC;
+    --revi-text-secondary: #94A3B8;
+
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-display: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #030716;
+    color: #F8FAFC;
+    height: 100%;
+    overscroll-behavior-y: none;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, kbd, samp {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Revi.ai Deep Navy + Electric Blue + Purple Neon Backdrop */
+.revi-canvas-bg {
+  background:
+    radial-gradient(60% 42% at 50% 24%, rgba(22, 139, 255, 0.22) 0%, rgba(139, 92, 246, 0.08) 42%, rgba(3, 7, 22, 0) 76%),
+    radial-gradient(50% 32% at 88% 92%, rgba(139, 92, 246, 0.16) 0%, rgba(3, 7, 22, 0) 70%),
+    radial-gradient(45% 28% at 12% 94%, rgba(22, 139, 255, 0.14) 0%, rgba(3, 7, 22, 0) 70%),
+    linear-gradient(180deg, #020512 0%, #03081C 45%, #040A20 100%);
+}
+
+/* Subtle glass surfaces matching reference */
+.revi-glass {
+  background: rgba(11, 22, 50, 0.68);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  box-shadow: 0 12px 34px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.revi-glass-button {
+  background: rgba(15, 29, 64, 0.76);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(147, 197, 253, 0.26);
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.revi-glass-button:hover {
+  border-color: rgba(56, 189, 248, 0.62);
+  box-shadow: 0 10px 30px -6px rgba(22, 139, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.revi-talk-glow {
+  background: radial-gradient(circle at 38% 28%, #5CC6FF 0%, #168BFF 54%, #0B5FE0 100%);
+  box-shadow:
+    0 0 0 3px rgba(56, 189, 248, 0.35),
+    0 0 34px rgba(22, 139, 255, 0.62),
+    0 0 68px rgba(139, 92, 246, 0.28),
+    inset 0 2px 10px rgba(255, 255, 255, 0.42);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, filter 180ms ease;
+}
+
+.revi-talk-glow:hover {
+  filter: brightness(1.08);
+  box-shadow:
+    0 0 0 4px rgba(56, 189, 248, 0.55),
+    0 0 44px rgba(22, 139, 255, 0.8),
+    0 0 82px rgba(139, 92, 246, 0.4),
+    inset 0 2px 12px rgba(255, 255, 255, 0.55);
+}
+
+/* Soft edge masking so 3D robot art melts seamlessly into backdrop */
+.revi-robot-mask {
+  -webkit-mask-image: radial-gradient(ellipse 68% 66% at 50% 44%, #000 58%, rgba(0, 0, 0, 0.7) 78%, transparent 100%);
+  mask-image: radial-gradient(ellipse 68% 66% at 50% 44%, #000 58%, rgba(0, 0, 0, 0.7) 78%, transparent 100%);
+}
+
+/* Scrollbar */
+.revi-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.revi-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.revi-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.24);
+  border-radius: 9999px;
+}
+
+.revi-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.5);
+}
+
+/* Animations */
+@keyframes reviFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes reviPulseRing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes reviWaveBar {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes reviOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes reviFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-revi-float {
+  animation: reviFloat 5.2s ease-in-out infinite;
+}
+
+.animate-revi-ring {
+  animation: reviPulseRing 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-revi-wave-bar {
+  animation: reviWaveBar 0.85s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.animate-revi-orbit {
+  animation: reviOrbitSpin 22s linear infinite;
+}
+
+.animate-revi-in {
+  animation: reviFadeUp 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-revi-float,
+  .animate-revi-ring,
+  .animate-revi-wave-bar,
+  .animate-revi-orbit,
+  .animate-revi-in {
+    animation: none;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

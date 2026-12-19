@@ -1,0 +1,6 @@
+{
+  "name": "Revi.ai",
+  "description": "Revi.ai — Your personal AI assistant with natural voice conversations, intelligent camera understanding, English Practice Mode, and personalized memory.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
