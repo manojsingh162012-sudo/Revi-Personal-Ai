@@ -7,6 +7,7 @@ import { EnglishPracticeView } from './components/EnglishPracticeView.tsx';
 import { CameraIntelligenceModal } from './components/CameraIntelligenceModal.tsx';
 import { BottomMobileNav, TopDesktopNav } from './components/NavigationChrome.tsx';
 import { useVoiceAssistant } from './hooks/useVoiceAssistant.ts';
+import { parseApiJson } from './lib/api.ts';
 import { auth, googleProvider } from './lib/firebase.ts';
 import {
   createConversationThreadDoc,
@@ -139,7 +140,7 @@ function ReviShell() {
           }),
         });
         if (!resp.ok) return;
-        const data = (await resp.json()) as { suggestions?: MemorySuggestion[] };
+        const data = await parseApiJson<{ suggestions?: MemorySuggestion[] }>(resp);
         if (data.suggestions && data.suggestions.length > 0) {
           setMemorySuggestion(data.suggestions[0]);
         }
@@ -276,7 +277,13 @@ function ReviShell() {
         mode: 'text',
       }),
     });
-    const data = (await resp.json()) as { text?: string; error?: string };
+    const data = await parseApiJson<{ text?: string; error?: string }>(
+      resp,
+      'Could not reach Revi AI right now. Please try again.',
+    );
+    if (!resp.ok || !data.text) {
+      throw new Error(data.error || 'Could not reach Revi AI right now. Please try again.');
+    }
     const replyText = data.text?.trim() || data.error || 'Please try again.';
     const now = Date.now();
     const updatedTurns: ConversationTurn[] = [

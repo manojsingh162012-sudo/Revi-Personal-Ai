@@ -8,6 +8,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { parseApiJson } from '../lib/api.ts';
 import type { CameraAnalysisResult, LanguageOption, MemoryItem } from '../types/revi.ts';
 
 interface CameraIntelligenceModalProps {
@@ -152,7 +153,10 @@ export const CameraIntelligenceModal: React.FC<CameraIntelligenceModalProps> = (
           memories: memories.filter((m) => m.approved),
         }),
       });
-      const data = (await resp.json()) as CameraAnalysisResult & { error?: string };
+      const data = await parseApiJson<CameraAnalysisResult & { error?: string }>(
+        resp,
+        'Could not analyze this photo.',
+      );
       if (!resp.ok || !data.summary) {
         throw new Error(data.error || 'Could not analyze this photo.');
       }

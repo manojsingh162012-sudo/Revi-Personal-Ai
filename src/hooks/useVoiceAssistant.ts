@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { parseApiJson } from '../lib/api.ts';
 import type {
   AssistantState,
   LanguageOption,
@@ -223,7 +224,10 @@ export function useVoiceAssistant({
           body: JSON.stringify({ text: clean, voice }),
         });
         if (!resp.ok) throw new Error('tts_failed');
-        const data = (await resp.json()) as { audioBase64?: string; mimeType?: string };
+        const data = await parseApiJson<{ audioBase64?: string; mimeType?: string }>(
+          resp,
+          'tts_failed',
+        );
         if (!data.audioBase64 || isMutedRef.current) throw new Error('no_audio');
 
         const audio = new Audio(`data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`);
@@ -294,7 +298,10 @@ export function useVoiceAssistant({
             mode: 'live',
           }),
         });
-        const data = (await resp.json()) as { text?: string; error?: string };
+        const data = await parseApiJson<{ text?: string; error?: string }>(
+          resp,
+          'Could not reach Revi AI right now.',
+        );
         if (!resp.ok || !data.text) {
           throw new Error(data.error || 'Could not reach Revi AI right now.');
         }
@@ -476,7 +483,7 @@ export function useVoiceAssistant({
               ws.send(
                 JSON.stringify({
                   type: 'context',
-                  systemInstruction: `You are Revi AI from Revi.ai. Be friendly, intelligent, warm, concise, and conversational in Hindi and English. Remember these user-approved details naturally:\n${memSummary}`,
+                  systemInstruction: `You are Revi AI from Revi.ai. If anyone asks who developed or made you, always answer clearly: "SATYAM AND TEAM". Be friendly, intelligent, warm, concise, and conversational in Hindi and English. Remember these user-approved details naturally:\n${memSummary}`,
                 }),
               );
             }

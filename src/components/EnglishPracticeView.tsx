@@ -10,6 +10,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { parseApiJson } from '../lib/api.ts';
 import {
   ENGLISH_SITUATIONS,
   type EnglishLevel,
@@ -114,7 +115,10 @@ export const EnglishPracticeView: React.FC<EnglishPracticeViewProps> = ({
             memories: memories.filter((m) => m.approved),
           }),
         });
-        const data = (await resp.json()) as EnglishTutorFeedback & { error?: string };
+        const data = await parseApiJson<EnglishTutorFeedback & { error?: string }>(
+          resp,
+          'Could not start English Practice right now.',
+        );
         if (!resp.ok || !data.reply) {
           throw new Error(data.error || 'Could not start English Practice right now.');
         }
@@ -177,7 +181,10 @@ export const EnglishPracticeView: React.FC<EnglishPracticeViewProps> = ({
             memories: memories.filter((m) => m.approved),
           }),
         });
-        const data = (await resp.json()) as EnglishTutorFeedback & { error?: string };
+        const data = await parseApiJson<EnglishTutorFeedback & { error?: string }>(
+          resp,
+          'Could not evaluate your sentence right now.',
+        );
         if (!resp.ok || !data.reply) {
           throw new Error(data.error || 'Could not evaluate your sentence right now.');
         }

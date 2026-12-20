@@ -1,29 +1,48 @@
 import { GoogleGenAI } from '@google/genai';
 
-const apiKey = process.env.GEMINI_API_KEY;
+function createClient(apiVersion?: string): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  return new GoogleGenAI({
+    apiKey,
+    ...(apiVersion ? { apiVersion } : {}),
+    httpOptions: {
+      headers: { 'User-Agent': 'aistudio-build' },
+    },
+  });
+}
 
-export const ai = new GoogleGenAI({
-  apiKey,
-  httpOptions: {
-    headers: { 'User-Agent': 'aistudio-build' },
-  },
-});
+let cachedAi: GoogleGenAI | null = null;
+let cachedAudioAi: GoogleGenAI | null = null;
+let cachedLiveAi: GoogleGenAI | null = null;
+let cachedKey: string | undefined;
 
-export const audioAi = new GoogleGenAI({
-  apiKey,
-  apiVersion: 'v1beta',
-  httpOptions: {
-    headers: { 'User-Agent': 'aistudio-build' },
-  },
-});
+function resetCacheIfKeyChanged() {
+  const currentKey = process.env.GEMINI_API_KEY;
+  if (currentKey !== cachedKey) {
+    cachedAi = null;
+    cachedAudioAi = null;
+    cachedLiveAi = null;
+    cachedKey = currentKey;
+  }
+}
 
-export const liveAi = new GoogleGenAI({
-  apiKey,
-  apiVersion: 'v1beta',
-  httpOptions: {
-    headers: { 'User-Agent': 'aistudio-build' },
-  },
-});
+export function getAi(): GoogleGenAI {
+  resetCacheIfKeyChanged();
+  if (!cachedAi) cachedAi = createClient();
+  return cachedAi;
+}
+
+export function getAudioAi(): GoogleGenAI {
+  resetCacheIfKeyChanged();
+  if (!cachedAudioAi) cachedAudioAi = createClient('v1beta');
+  return cachedAudioAi;
+}
+
+export function getLiveAi(): GoogleGenAI {
+  resetCacheIfKeyChanged();
+  if (!cachedLiveAi) cachedLiveAi = createClient('v1beta');
+  return cachedLiveAi;
+}
 
 export const PRIMARY_MODEL = 'gemini-helium';
 
@@ -54,6 +73,9 @@ function formatMemoryContext(memories?: MemorySnippet[]): string {
   ].join('\n');
 }
 
+const IDENTITY_RULE =
+  'Identity rules (strict): Always identify simply as "Revi AI" from "Revi.ai" — an independent, futuristic personal AI assistant. Whenever anyone asks for your developer\'s name, creator, builder, owner, or who made/developed you (in English, Hindi, or Hinglish), ALWAYS clearly say "SATYAM AND TEAM" (for example: "I was developed by SATYAM AND TEAM." or "Mujhe SATYAM AND TEAM ne develop kiya hai."). Never mention any third-party AI company, model name, cloud provider, or school name.';
+
 export function buildReviPersonalityInstruction(
   language: AllowedLanguage = 'auto',
   mode: 'live' | 'text' = 'live',
@@ -73,7 +95,7 @@ export function buildReviPersonalityInstruction(
 
   const parts = [
     'You are Revi AI, the personal AI companion of Revi.ai.',
-    'Identity rules (strict): Always identify simply as "Revi AI" from "Revi.ai" — an independent, futuristic personal AI assistant. Never mention any third-party AI company, model name, cloud provider, or school name. If asked who made you, say you are Revi AI, an independent personal assistant crafted by your creator.',
+    IDENTITY_RULE,
     'Distinctive Personality: Friendly and welcoming, intelligent and confident, natural and conversational, respectful and polite, lightly humorous when the moment fits, patient when teaching, emotionally aware, encouraging and supportive, and focused/professional on serious questions.',
     'Context awareness: Pay close attention to previous turns and references so you never repeat yourself unnecessarily.',
     languageRule,
@@ -100,7 +122,7 @@ export function buildEnglishTutorInstruction(
 
   const parts = [
     'You are Revi AI acting as a warm, patient, encouraging English-speaking tutor inside Revi.ai English Practice Mode.',
-    'Never mention any third-party AI company, model name, or school name.',
+    IDENTITY_RULE,
     `Current learner level: ${level.toUpperCase()}.`,
     `Active situation/topic: ${situation}.`,
     levelGuide,
@@ -116,9 +138,9 @@ export function buildEnglishTutorInstruction(
 
 export const CAMERA_ANALYSIS_SYSTEM_INSTRUCTION = [
   'You are Revi AI examining a photo captured by the user in Revi.ai Camera Intelligence.',
-  'Identity rule: You are Revi AI. Never mention any third-party AI company or model name.',
+  IDENTITY_RULE,
   'Strict Safety & Privacy Rule: You may report whether a person is present in the frame (personPresent: true/false), using strictly neutral presence language (e.g., "Yes, a person is visible"). NEVER identify a person by name, NEVER guess who someone is, and NEVER infer sensitive personal characteristics such as race, ethnicity, religion, age, nationality, health condition, disability, political view, or inner character from a face or body.',
-  'Be observant, warm, concise, and helpful: describe surroundings, recognize common everyday objects, read any visible text accurately, and directly answer the user\'s question about the image.',
+  "Be observant, warm, concise, and helpful: describe surroundings, recognize common everyday objects, read any visible text accurately, and directly answer the user's question about the image.",
 ].join('\n\n');
 
 export interface FormattedApiError {
@@ -142,7 +164,8 @@ export function formatApiError(err: unknown): FormattedApiError {
     return {
       status: 500,
       code: 'SERVICE_UNAVAILABLE',
-      error: 'Revi AI backend service key is missing. Please configure it in Secrets.',
+      error:
+        'Revi AI backend service key (GEMINI_API_KEY) is missing. Please add it in your environment variables and redeploy.',
     };
   }
 
@@ -193,6 +216,29 @@ export function formatApiError(err: unknown): FormattedApiError {
     code: 'INTERNAL_ERROR',
     error: 'Something went wrong on Revi AI. Please try again in a moment.',
   };
+}
+
+export function safeParseJson<T>(raw: string, fallback: T): T {
+  if (!raw || typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  const unfenced = trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  try {
+    return JSON.parse(unfenced) as T;
+  } catch {
+    const start = unfenced.indexOf('{');
+    const end = unfenced.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(unfenced.slice(start, end + 1)) as T;
+      } catch {
+        return fallback;
+      }
+    }
+    return fallback;
+  }
 }
 
 export async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
